@@ -1,0 +1,23 @@
+# physicsnemo-testing: shared pytest plugin, test helpers, CI checks and CI actions.
+library = "testing"
+owns_namespace_init = false
+
+[[map]]
+from = "physicsnemo-testing/pyproject.toml"
+to = "pyproject.toml"
+
+[[map]]
+from = "physicsnemo-testing/src/physicsnemo/testing/"
+to = "src/physicsnemo/testing/"
+
+[[map]]
+from = "physicsnemo-testing/tests/"
+to = "tests/"
+
+[[map]]
+from = "test/ci_tests/"
+to = "ci_tests/"
+
+[[map]]
+from = ".github/actions/"
+to = ".github/actions/"

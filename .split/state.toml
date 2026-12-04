@@ -1,0 +1,8 @@
+# Written by physicsnemo-splitter. Records what this repo was last synced from.
+monorepo = "/private/tmp/pnm-mirror"
+monorepo_commit = "5d75b0c8b12fb7ec9d8798802c745c8e6b2e245c"
+library = "testing"
+manifest_sha256 = "fa0324bface35c2d0d1bd85b2a1c2b929da1e3aeba37a0da8b0d8bebdf69e32b"
+filter_repo_version = "2.47.0"
+git_version = "git version 2.54.0 (Apple Git-157)"
+splitter_version = "0.1.0"
