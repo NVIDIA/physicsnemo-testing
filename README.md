@@ -49,12 +49,47 @@ from physicsnemo.testing.pytest_plugin import requires_module
 Reference output files for `validate_forward_accuracy` and related helpers
 resolve relative to `<rootdir>/test`.
 
-## Dependencies
+## Dependencies and referenced tools
 
 `nvidia-physicsnemo-testing` depends only on `pytest`, `torch`, `numpy`, and
-`packaging`. It imports no PhysicsNeMo library at import time, so it installs
+`packaging`, and imports no PhysicsNeMo library at import time, so it installs
 and runs its own test suite without one. Helpers that take a `Module` import
 `physicsnemo.core` when called.
+
+The composite actions in `.github/actions/` do not vendor any third-party code.
+When they run in a caller's CI they use or install:
+
+* GitHub actions `actions/cache` (restore and save) and
+  `actions/upload-artifact`
+* `uv`, installed from `astral.sh`
+* `huggingface_hub` and `click`, to download the CI test data
+* Ubuntu packages for the GPU runners: build toolchain (`build-essential`,
+  `cmake`, `pkg-config`), `python3`, `git`, `gh`, `curl`, `zstd`, `gpg`, and
+  X/OpenGL libraries for offscreen rendering (`xvfb`, `libgl1`, `libglu1-mesa`,
+  `libxrender1`, `libxext6`, `libsm6`)
+* the caller repo's own `.github/ci-requirements.txt` and `.lock` (installed by
+  `setup-uv-env`)
+
+Each keeps its own license. The actions publish nothing beyond CI-run artifacts
+and caches (JUnit XML, coverage data, and `actions/cache` entries); no
+packages, binaries, releases, or test fixtures.
+
+## Notice and disclaimer
+
+The `download-ci-data` action downloads PhysicsNeMo CI test data from a Hugging
+Face dataset, and `setup-uv-env` installs the caller's dependencies.
+
+> NOTICE AND DISCLAIMER: This software automatically retrieves, accesses or interacts
+> with external materials. Those retrieved materials are not distributed with this
+> software and are governed solely by separate terms, conditions and licenses. You are
+> solely responsible for finding, reviewing and complying with all applicable terms,
+> conditions, and licenses, and for verifying the security, integrity and suitability
+> of any retrieved materials for your specific use case. This software is provided "AS
+> IS", without warranty of any kind. The author makes no representations or warranties
+> regarding any retrieved materials, and assumes no liability for any losses, damages,
+> liabilities or legal consequences from your use or inability to use this software or
+> any retrieved materials. Use this software and the retrieved materials at your own
+> risk.
 
 ## History
 

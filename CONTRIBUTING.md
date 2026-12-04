@@ -23,31 +23,25 @@ maintainers.
 * The package must not import any PhysicsNeMo library at import time; import it
   inside the function that needs it.
 
-## Signing Off Your Work
+<!-- markdownlint-disable -->
+#### Signing Off Your Work
 
-* We require that all contributors "sign-off" on their commits. This certifies
-  that the contribution is your original work, or you have rights to submit it
-  under the same license, or a compatible license.
+* We require that all contributors "sign-off" on their commits. This certifies that the contribution is your original work, or you have rights to submit it under the same license, or a compatible license.
 
-  * Any contribution which contains commits that are not Signed-Off will not be
-    accepted.
+  * Any contribution which contains commits that are not Signed-Off will not be accepted.
 
-* To sign off on a commit you simply use the `--signoff` (or `-s`) option when
-  committing your changes:
-
+* To sign off on a commit you simply use the `--signoff` (or `-s`) option when committing your changes:
   ```bash
-  git commit -s -m "Add cool feature."
+  $ git commit -s -m "Add cool feature."
   ```
-
   This will append the following to your commit message:
-
-  ```text
+  ```
   Signed-off-by: Your Name <your@email.com>
   ```
 
-* Full text of the DCO (<https://developercertificate.org/>):
+* Full text of the DCO (https://developercertificate.org/):
 
-  ```text
+  ```
     Developer Certificate of Origin
     Version 1.1
 
@@ -85,3 +79,4 @@ maintainers.
   ```
 
 Link to DCO: <https://developercertificate.org/>
+<!-- markdownlint-enable -->
