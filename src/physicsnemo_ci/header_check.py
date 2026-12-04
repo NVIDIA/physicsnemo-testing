@@ -153,7 +153,7 @@ def main() -> int:
 
     if problematic_files:
         print(
-            "header_check.py found the following files that might not have a "
+            "physicsnemo-header-check found the following files that might not have a "
             "copyright header:"
         )
         for _file in problematic_files:
@@ -161,7 +161,7 @@ def main() -> int:
 
     if gpl_files:
         print(
-            "header_check.py found the following files that might have GPL copyright:"
+            "physicsnemo-header-check found the following files that might have GPL copyright:"
         )
         for _file in gpl_files:
             print(f"  {_file}")

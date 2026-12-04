@@ -26,13 +26,17 @@ File discovery, extension filtering, and exclusions are all handled by
 pre-commit via the ``types:`` and ``exclude:`` keys in
 ``.pre-commit-config.yaml``.
 
+Paths are relative to the current directory, which is the repository root when
+run by pre-commit.
+
 Usage::
 
     # Pre-commit hook (files passed as positional args):
-    python test/ci_tests/check_docstring_coverage.py file1.py file2.py
+    physicsnemo-docstring-coverage --baseline test/interrogate_baseline.txt a.py b.py
 
     # Generate/update the baseline from the full repo:
-    python test/ci_tests/check_docstring_coverage.py --generate-baseline
+    physicsnemo-docstring-coverage --baseline test/interrogate_baseline.txt \
+        --exclude '^(docs/|test/)' --generate-baseline
 """
 
 import argparse
@@ -43,8 +47,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-BASELINE_PATH = Path(__file__).resolve().parent / "interrogate_baseline.txt"
+DEFAULT_BASELINE = "interrogate_baseline.txt"
 
 ### Interrogate configuration
 # These flags correct the broken syntax from the original .pre-commit-config.yaml
@@ -69,11 +72,6 @@ INTERROGATE_ARGS = [
     "--ignore-nested-functions",  # not in original config; added per #1485
     *[arg for p in _IGNORE_REGEX_PATTERNS for arg in ("--ignore-regex", p)],
 ]
-
-# Must match the ``exclude`` pattern in .pre-commit-config.yaml.
-_EXCLUDE_RE = re.compile(
-    r"^(docs/|physicsnemo/experimental/|physicsnemo-testing/|test/)"
-)
 
 
 def _parse_interrogate_output(output: str, repo_root: Path) -> list[str]:
@@ -169,14 +167,16 @@ def _run_interrogate(files: list[str], repo_root: Path) -> list[str]:
     return _parse_interrogate_output(result.stdout, repo_root)
 
 
-def _generate_baseline(repo_root: Path, baseline_path: Path) -> int:
+def _generate_baseline(
+    repo_root: Path, baseline_path: Path, exclude: re.Pattern | None
+) -> int:
     """Scan all non-excluded Python files and write the baseline."""
     files = sorted(
         str(rel)
         for p in repo_root.rglob("*.py")
         if "__pycache__" not in (rel := p.relative_to(repo_root)).parts
         and not any(part.startswith(".") for part in rel.parts)
-        and not _EXCLUDE_RE.match(str(rel))
+        and not (exclude and exclude.match(str(rel)))
     )
 
     print(f"Scanning {len(files)} Python files...")
@@ -187,8 +187,7 @@ def _generate_baseline(repo_root: Path, baseline_path: Path) -> int:
         "# interrogate_baseline.txt\n"
         "# Known undocumented items (grandfathered). Each line: filepath:item_name\n"
         "# New code must have docstrings. Remove entries as docstrings are backfilled.\n"
-        "# Regenerate: uv run python test/ci_tests/check_docstring_coverage.py"
-        " --generate-baseline\n"
+        "# Regenerate: physicsnemo-docstring-coverage --generate-baseline\n"
     )
     baseline_path.write_text(header + "\n".join(items) + "\n")
     print(f"Wrote {len(items)} baseline entries to {baseline_path}")
@@ -249,16 +248,30 @@ def main() -> int:
         help="Scan all non-excluded Python files and write/update the baseline.",
     )
     parser.add_argument(
+        "--baseline",
+        default=DEFAULT_BASELINE,
+        help=f"Baseline file, relative to the repo root (default: {DEFAULT_BASELINE}).",
+    )
+    parser.add_argument(
+        "--exclude",
+        default=None,
+        help="Regex of repo-relative paths to skip with --generate-baseline. Keep it "
+        "in line with the hook's exclude in .pre-commit-config.yaml.",
+    )
+    parser.add_argument(
         "filenames",
         nargs="*",
         help="Files to check (passed by pre-commit).",
     )
     args = parser.parse_args()
 
+    repo_root = Path.cwd().resolve()
+    baseline_path = (repo_root / args.baseline).resolve()
     if args.generate_baseline:
-        return _generate_baseline(REPO_ROOT, BASELINE_PATH)
+        exclude = re.compile(args.exclude) if args.exclude else None
+        return _generate_baseline(repo_root, baseline_path, exclude)
 
-    return _check_coverage(args.filenames, REPO_ROOT, BASELINE_PATH)
+    return _check_coverage(args.filenames, repo_root, baseline_path)
 
 
 if __name__ == "__main__":

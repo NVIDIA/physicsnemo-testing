@@ -15,29 +15,40 @@
 # limitations under the License.
 
 repos:
--   repo: https://github.com/astral-sh/ruff-pre-commit
+  - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.0
     hooks:
       - id: ruff-check
         args: [--fix]
       - id: ruff-format
 
--   repo: https://github.com/igorshubovych/markdownlint-cli
+  - repo: https://github.com/igorshubovych/markdownlint-cli
     rev: v0.49.1
     hooks:
-    - id: markdownlint
+      - id: markdownlint
 
--   repo: local
+  - repo: local
     hooks:
-    - id: license
-      name: license
-      entry: python ci_tests/header_check.py
-      language: python
-      files: \.(py|yaml|yml|toml)$
-      exclude: ^\.split/
+      - id: license
+        name: license
+        entry: python src/physicsnemo_ci/header_check.py
+        language: python
+        files: \.(py|pyi|yaml|yml|toml)$
+        exclude: ^\.split/
 
--   repo: https://github.com/pre-commit/pre-commit-hooks
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.37.1
+    hooks:
+      - id: yamllint
+        args: [--strict]
+
+  - repo: https://github.com/Mateusz-Grzelinski/actionlint-py
+    rev: v1.7.12.24
+    hooks:
+      - id: actionlint
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
-    - id: check-added-large-files
-      args: [--maxkb=5000]
+      - id: check-added-large-files
+        args: [--maxkb=5000]
