@@ -54,13 +54,13 @@ runs:
   using: composite
   steps:
     - name: Bootstrap cuDNN CI container
-      uses: ./.github/actions/bootstrap-cudnn-ci
+      uses: NVIDIA/physicsnemo-testing/.github/actions/bootstrap-cudnn-ci@v0.1.0
       with:
         python-version: ${{ inputs.python-version }}
         uv-version: ${{ inputs.uv-version }}
 
     - name: Setup uv environment from cache
-      uses: ./.github/actions/setup-uv-env
+      uses: NVIDIA/physicsnemo-testing/.github/actions/setup-uv-env@v0.1.0
       with:
         uv-cache-key-prefix: ${{ inputs.uv-cache-key-prefix }}
         uv-cache-key-suffix: latest
@@ -73,7 +73,7 @@ runs:
         key: ${{ inputs.jit-cache-key }}
 
     - name: Download CI test data
-      uses: ./.github/actions/download-ci-data
+      uses: NVIDIA/physicsnemo-testing/.github/actions/download-ci-data@v0.1.0
       with:
         hf-token: ${{ inputs.hf-token }}
 

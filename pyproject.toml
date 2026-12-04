@@ -26,20 +26,33 @@ license = "Apache-2.0"
 requires-python = ">=3.11"
 # No PhysicsNeMo library is listed on purpose: this package imports without one.
 # The repository under test provides whatever its tests hand to the helpers.
-dependencies = ["pytest", "packaging", "numpy", "torch"]
+# torch is not listed either: every repository that loads the pytest plugin
+# already depends on it, and pre-commit installs this package for the CI hooks,
+# which should not pull a multi-GB torch wheel.
+dependencies = ["pytest", "packaging", "numpy"]
+
+[project.optional-dependencies]
+# interrogate for physicsnemo-docstring-coverage; import-linter for the contract.
+ci = ["interrogate==1.7.0", "import-linter>=2.15"]
+
+[project.scripts]
+physicsnemo-header-check = "physicsnemo_ci.header_check:main"
+physicsnemo-docstring-coverage = "physicsnemo_ci.check_docstring_coverage:main"
 
 [tool.hatch.build.targets.wheel]
-# A namespace portion: ships physicsnemo/testing/ without physicsnemo/__init__.py.
-packages = ["src/physicsnemo"]
+# physicsnemo/ is a namespace portion: it ships physicsnemo/testing/ without
+# physicsnemo/__init__.py. physicsnemo_ci/ is a plain top-level package, so the
+# import-linter contract imports without importing the caller's physicsnemo.
+packages = ["src/physicsnemo", "src/physicsnemo_ci"]
 
 [tool.ruff]
 lint.select = ["E", "F", "S", "I", "PERF"]
 lint.fixable = ["I"]
 lint.ignore = ["E501", "S311", "F722"]
-lint.isort.known-first-party = ["physicsnemo"]
+lint.isort.known-first-party = ["physicsnemo", "physicsnemo_ci"]
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
 "src/**/*.py" = ["S101"]
-"tests/**/*.py" = ["S101"]
-"ci_tests/**/*.py" = ["S603"]
+"tests/**/*.py" = ["S101", "S603"]
+"src/physicsnemo_ci/*.py" = ["S603"]

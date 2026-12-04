@@ -19,7 +19,7 @@ maintainers.
   ```
 
 * Every new source file needs the NVIDIA SPDX Apache-2.0 header (see
-  `ci_tests/copyright.txt`).
+  `src/physicsnemo_ci/copyright.txt`).
 * The package must not import any PhysicsNeMo library at import time; import it
   inside the function that needs it.
 
