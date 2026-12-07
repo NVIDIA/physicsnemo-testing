@@ -15,7 +15,8 @@
 # limitations under the License.
 
 # Self-tests for physicsnemo-testing: install the package on its own, with no
-# PhysicsNeMo library, and run tests/ plus the repo's lint checks.
+# PhysicsNeMo library, and run tests/. Lint (.pre-commit-config.yaml) runs on
+# pre-commit.ci.
 name: CI
 
 on:
@@ -47,13 +48,3 @@ jobs:
             --extra-index-url https://download.pytorch.org/whl/cpu ".[ci]" torch
       - name: Run self-tests
         run: uv run --no-sync python -m pytest -q tests
-
-  lint:
-    name: pre-commit
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-      - uses: pre-commit/action@v3.0.1
