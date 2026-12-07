@@ -1,0 +1,152 @@
+# SPDX-FileCopyrightText: Copyright (c) 2023 - 2026 NVIDIA CORPORATION & AFFILIATES.
+# SPDX-FileCopyrightText: All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Reusable: refresh a library's testmon database after a merge to main.
+#
+# Restores the database the nightly (or the previous refresh) saved, runs only
+# the tests the merge affects, and saves it back, so PR runs compare against
+# the latest main instead of last night's. Everything else (Python, uv,
+# container, extras, runner, test arguments, timeouts and the cache keys it
+# shares with the nightly) comes from the caller's .github/physicsnemo-ci.toml.
+#
+# Caller (in each library):
+#
+#   on:
+#     push:
+#       branches: [main]
+#   concurrency:
+#     group: testmon-refresh
+#     cancel-in-progress: false
+#   permissions:
+#     contents: read
+#     actions: write
+#   jobs:
+#     refresh:
+#       uses: NVIDIA/physicsnemo-testing/.github/workflows/testmon-refresh.yml@v0.1.1
+#       secrets: inherit
+name: Testmon refresh
+
+on:
+  workflow_call:
+    secrets:
+      HF_CI_DATA_TOKEN:
+        description: Needed when [tests] ci-data = true
+        required: false
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  config:
+    name: Read CI config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      python: ${{ steps.config.outputs.python }}
+      uv: ${{ steps.config.outputs.uv }}
+      container: ${{ steps.config.outputs.container }}
+      container-options: ${{ steps.config.outputs.container-options }}
+      extras: ${{ steps.config.outputs.extras }}
+      runner-gpu: ${{ steps.config.outputs.runner-gpu }}
+      uv-cache-key-prefix: ${{ steps.config.outputs.uv-cache-key-prefix }}
+      testmon-cache-key-prefix: ${{ steps.config.outputs.testmon-cache-key-prefix }}
+      jit-cache-key-prefix: ${{ steps.config.outputs.jit-cache-key-prefix }}
+      pytest-args: ${{ steps.config.outputs.pytest-args }}
+      ci-data: ${{ steps.config.outputs.ci-data }}
+      timeout-testmon: ${{ steps.config.outputs.timeout-testmon }}
+      test-seconds: ${{ steps.config.outputs.test-seconds }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github
+      - id: config
+        uses: NVIDIA/physicsnemo-testing/.github/actions/read-ci-config@v0.1.1
+
+  testmon:
+    name: Testmon refresh
+    needs: config
+    runs-on: ${{ needs.config.outputs.runner-gpu }}
+    timeout-minutes: ${{ fromJSON(needs.config.outputs.timeout-testmon) }}
+    container:
+      image: ${{ needs.config.outputs.container }}
+      options: ${{ needs.config.outputs.container-options }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      UV_FROZEN: "1"
+      UV_NO_SYNC: "1"
+      PYVISTA_OFF_SCREEN: "true"
+      JIT_CACHE_DIR: /root/.cache/jit
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: NVIDIA/physicsnemo-testing/.github/actions/bootstrap-cudnn-ci@v0.1.1
+        with:
+          python-version: ${{ needs.config.outputs.python }}
+          uv-version: ${{ needs.config.outputs.uv }}
+
+      - uses: NVIDIA/physicsnemo-testing/.github/actions/setup-uv-env@v0.1.1
+        with:
+          uv-cache-key-prefix: ${{ needs.config.outputs.uv-cache-key-prefix }}
+          uv-cache-key-suffix: "latest"
+          extras: ${{ needs.config.outputs.extras }}
+
+      - name: Restore testmon database
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            .testmondata
+            .testmondata-shm
+            .testmondata-wal
+          key: ${{ needs.config.outputs.testmon-cache-key-prefix }}-latest
+
+      - name: Restore JIT compilation cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ env.JIT_CACHE_DIR }}
+          key: ${{ needs.config.outputs.jit-cache-key-prefix }}-latest
+
+      - if: needs.config.outputs.ci-data == 'true'
+        uses: NVIDIA/physicsnemo-testing/.github/actions/download-ci-data@v0.1.1
+        with:
+          hf-token: ${{ secrets.HF_CI_DATA_TOKEN }}
+
+      - name: Run tests affected by the merge
+        env:
+          WARP_CACHE_PATH: ${{ env.JIT_CACHE_DIR }}/warp
+          TRITON_CACHE_DIR: ${{ env.JIT_CACHE_DIR }}/triton
+          TORCHINDUCTOR_CACHE_DIR: ${{ env.JIT_CACHE_DIR }}/inductor
+          PYTEST_TIMEOUT: ${{ needs.config.outputs.test-seconds }}
+          PYTEST_ARGS: ${{ needs.config.outputs.pytest-args }}
+        run: |
+          # Split on spaces without glob expansion.
+          read -ra pytest_args <<< "$PYTEST_ARGS"
+          uv run --no-sync python -m pytest --testmon --timeout-method=thread "${pytest_args[@]}"
+
+      # if: always() so a failing test still records what ran.
+      - name: Replace testmon database cache
+        if: always()
+        uses: NVIDIA/physicsnemo-testing/.github/actions/replace-cache@v0.1.1
+        with:
+          path: |
+            .testmondata
+            .testmondata-shm
+            .testmondata-wal
+          key: ${{ needs.config.outputs.testmon-cache-key-prefix }}-latest
+          description: testmon database
+          github-token: ${{ secrets.GITHUB_TOKEN }}

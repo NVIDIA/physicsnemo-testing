@@ -86,3 +86,76 @@ def test_docstring_coverage_uses_baseline_relative_to_cwd():
         cwd=tmp_path,
     )
     assert known.returncode == 0, known.stdout
+
+
+def test_ci_config_defaults_overrides_and_errors(tmp_path):
+    from physicsnemo_ci import ci_config
+
+    defaults = ci_config.outputs(ci_config.load(tmp_path / "missing.toml"))
+    assert defaults["timeout-testmon"] == "180" and defaults["test-seconds"] == "900"
+    assert defaults["pytest-args"] == "" and defaults["doctest-args"] == ""
+    assert defaults["ci-data"] == "false" and defaults["multigpu"] == "false"
+
+    cfg = tmp_path / "physicsnemo-ci.toml"
+    cfg.write_text(
+        "[environment]\n"
+        'container = "nvidia/cuda:13.3.1-devel-ubuntu24.04"\n'
+        'extras = ["cu13", "nn-extras"]\n'
+        "[tests]\n"
+        'paths = ["test"]\n'
+        'ignore = ["*docs*"]\n'
+        'doctest-paths = ["src/physicsnemo"]\n'
+        'doctest-ignore = ["*internal*"]\n'
+        "ci-data = true\n"
+        "[coverage]\n"
+        'omit = ["*test*"]\n'
+        "fail-under = 70\n"
+        "[timeouts]\n"
+        "testmon = 120\n"
+        "test = 10\n"
+    )
+    out = ci_config.outputs(ci_config.load(cfg))
+    assert out["extras"] == "cu13,nn-extras"
+    assert out["container-options"] == "--shm-size=2g"
+    assert (
+        out["jit-cache-key-prefix"] == "jit-cache-cuda13.3.1-devel-ubuntu24.04-py3.12"
+    )
+    assert out["testmon-cache-key-prefix"].startswith(
+        "testmon-cuda13.3.1-devel-ubuntu24.04-py3.12-"
+    )
+    assert out["pytest-args"] == "test --ignore-glob=*docs*"
+    assert out["doctest-args"] == (
+        "--doctest-modules src/physicsnemo --ignore-glob=*internal*"
+    )
+    assert out["coverage-omit-args"] == "--omit=*test*"
+    assert out["coverage-fail-under"] == "70" and out["ci-data"] == "true"
+    assert out["timeout-testmon"] == "120" and out["test-seconds"] == "600"
+    # Other extras give other cache keys; cache-version only moves the uv key.
+    assert out["uv-cache-key-prefix"] != defaults["uv-cache-key-prefix"]
+    cfg.write_text('[environment]\ncache-version = "torch2.13"\n')
+    bumped = ci_config.outputs(ci_config.load(cfg))
+    assert "-uv0.13.5-torch2.13-" in bumped["uv-cache-key-prefix"]
+    assert bumped["testmon-cache-key-prefix"] == defaults["testmon-cache-key-prefix"]
+
+    # The action declares exactly the outputs the script prints.
+    action = (
+        Path(__file__).parents[1] / ".github/actions/read-ci-config/action.yml"
+    ).read_text()
+    for key in out:
+        assert f"steps.read.outputs.{key} }}}}" in action
+
+    for bad in (
+        "[timeouts]\ntestmon = 0\n",
+        '[timeouts]\ntestmon = "3h"\n',
+        "[timeouts]\ntestmn = 5\n",
+        "[jobs]\n",
+        "[tests]\nci-data = 1\n",
+        '[tests]\nignore = "*docs*"\n',
+        '[tests]\nignore = ["a b"]\n',
+        "[coverage]\nfail-under = 101\n",
+        "[multigpu]\nnproc = 0\n",
+    ):
+        cfg.write_text(bad)
+        with pytest.raises(ValueError):
+            ci_config.load(cfg)
+        assert _run("ci_config", str(cfg), cwd=tmp_path).returncode == 1
