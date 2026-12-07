@@ -1,0 +1,171 @@
+# SPDX-FileCopyrightText: Copyright (c) 2023 - 2026 NVIDIA CORPORATION & AFFILIATES.
+# SPDX-FileCopyrightText: All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Reusable: refresh a library's testmon database after a merge to main.
+#
+# Restores the database the nightly (or the previous refresh) saved, runs only
+# the tests the merge affects, and saves it back, so PR runs compare against
+# the latest main instead of last night's. Job and per-test timeouts come from
+# the caller's .github/physicsnemo-ci.toml ([timeouts] testmon, test).
+#
+# Caller (in each library, on push to main):
+#
+#   on:
+#     push:
+#       branches: [main]
+#   concurrency:
+#     group: testmon-refresh
+#     cancel-in-progress: false
+#   jobs:
+#     refresh:
+#       uses: NVIDIA/physicsnemo-testing/.github/workflows/testmon-refresh.yml@v0.1.1
+#       with: { ... }
+#       secrets: inherit
+name: Testmon refresh
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: GPU runner label
+        type: string
+        default: linux-amd64-gpu-h100-latest-1
+      container-image:
+        type: string
+        default: nvidia/cuda:13.3.1-devel-ubuntu24.04
+      python-version:
+        type: string
+        required: true
+      uv-version:
+        type: string
+        required: true
+      extras:
+        description: Comma-separated extras, as for setup-uv-env
+        type: string
+        required: true
+      uv-cache-key-prefix:
+        type: string
+        required: true
+      testmon-cache-key-prefix:
+        description: Prefix of the nightly's testmon slot; the slot is <prefix>-latest
+        type: string
+        required: true
+      jit-cache-key-prefix:
+        type: string
+        required: true
+      jit-cache-dir:
+        type: string
+        default: /root/.cache/jit
+      pytest-args:
+        description: Extra arguments for pytest
+        type: string
+        default: ""
+    secrets:
+      HF_CI_DATA_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  config:
+    name: Read CI config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      testmon: ${{ steps.config.outputs.testmon }}
+      test-seconds: ${{ steps.config.outputs.test-seconds }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github
+      - id: config
+        uses: NVIDIA/physicsnemo-testing/.github/actions/read-ci-config@v0.1.1
+
+  testmon:
+    name: Testmon refresh
+    needs: config
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ fromJSON(needs.config.outputs.testmon) }}
+    container:
+      image: ${{ inputs.container-image }}
+      options: --shm-size=2g
+    defaults:
+      run:
+        shell: bash
+    env:
+      UV_FROZEN: "1"
+      UV_NO_SYNC: "1"
+      PYVISTA_OFF_SCREEN: "true"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: NVIDIA/physicsnemo-testing/.github/actions/bootstrap-cudnn-ci@v0.1.1
+        with:
+          python-version: ${{ inputs.python-version }}
+          uv-version: ${{ inputs.uv-version }}
+
+      - uses: NVIDIA/physicsnemo-testing/.github/actions/setup-uv-env@v0.1.1
+        with:
+          uv-cache-key-prefix: ${{ inputs.uv-cache-key-prefix }}
+          uv-cache-key-suffix: "latest"
+          extras: ${{ inputs.extras }}
+
+      - name: Restore testmon database
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            .testmondata
+            .testmondata-shm
+            .testmondata-wal
+          key: ${{ inputs.testmon-cache-key-prefix }}-latest
+
+      - name: Restore JIT compilation cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ inputs.jit-cache-dir }}
+          key: ${{ inputs.jit-cache-key-prefix }}-latest
+
+      - uses: NVIDIA/physicsnemo-testing/.github/actions/download-ci-data@v0.1.1
+        with:
+          hf-token: ${{ secrets.HF_CI_DATA_TOKEN }}
+
+      - name: Run tests affected by the merge
+        env:
+          WARP_CACHE_PATH: ${{ inputs.jit-cache-dir }}/warp
+          TRITON_CACHE_DIR: ${{ inputs.jit-cache-dir }}/triton
+          TORCHINDUCTOR_CACHE_DIR: ${{ inputs.jit-cache-dir }}/inductor
+          PYTEST_TIMEOUT: ${{ needs.config.outputs.test-seconds }}
+          PYTEST_ARGS: ${{ inputs.pytest-args }}
+        run: |
+          # PYTEST_ARGS is a word list: split it, but don't glob-expand it.
+          set -f
+          # shellcheck disable=SC2086
+          uv run --no-sync python -m pytest --testmon --timeout-method=thread $PYTEST_ARGS
+
+      # if: always() so a failing test still records what ran.
+      - name: Replace testmon database cache
+        if: always()
+        uses: NVIDIA/physicsnemo-testing/.github/actions/replace-cache@v0.1.1
+        with:
+          path: |
+            .testmondata
+            .testmondata-shm
+            .testmondata-wal
+          key: ${{ inputs.testmon-cache-key-prefix }}-latest
+          description: testmon database
+          github-token: ${{ secrets.GITHUB_TOKEN }}

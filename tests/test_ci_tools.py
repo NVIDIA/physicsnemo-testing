@@ -86,3 +86,26 @@ def test_docstring_coverage_uses_baseline_relative_to_cwd():
         cwd=tmp_path,
     )
     assert known.returncode == 0, known.stdout
+
+
+def test_ci_config_defaults_overrides_and_errors(tmp_path):
+    from physicsnemo_ci import ci_config
+
+    assert ci_config.load(tmp_path / "missing.toml") == ci_config.DEFAULT_TIMEOUTS
+
+    cfg = tmp_path / "physicsnemo-ci.toml"
+    cfg.write_text("[timeouts]\ntestmon = 120\ntest = 10\n")
+    lines = ci_config.outputs(ci_config.load(cfg))
+    assert "testmon=120" in lines and "build=60" in lines
+    assert "test-seconds=600" in lines and not any(x.startswith("test=") for x in lines)
+
+    for bad in (
+        "[timeouts]\ntestmon = 0\n",
+        '[timeouts]\ntestmon = "3h"\n',
+        "[timeouts]\ntestmn = 5\n",
+        "[jobs]\n",
+    ):
+        cfg.write_text(bad)
+        with pytest.raises(ValueError):
+            ci_config.load(cfg)
+        assert _run("ci_config", str(cfg), cwd=tmp_path).returncode == 1
