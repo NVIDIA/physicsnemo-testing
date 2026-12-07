@@ -17,9 +17,10 @@
 name: Read CI config
 description: |
   Read the calling repository's .github/physicsnemo-ci.toml and return its
-  settings as outputs, filling in defaults for anything it leaves out. Runs
-  src/physicsnemo_ci/ci_config.py from this action's own checkout, so the
-  package does not need to be installed.
+  settings as outputs, with defaults for anything it leaves out. See
+  src/physicsnemo_ci/ci_config.py for the keys, defaults and derived values
+  (cache-key prefixes, pytest and coverage arguments). Runs that file from
+  this action's own checkout, so the package does not need to be installed.
 
   Expects the calling repository to be checked out in the workspace.
 
@@ -29,21 +30,88 @@ inputs:
     required: false
     default: ".github/physicsnemo-ci.toml"
 
+# One output per key printed by ci_config.py; all are strings.
 outputs:
-  build:
-    description: Build-environment job timeout, minutes
-    value: ${{ steps.read.outputs.build }}
-  testmon:
-    description: Testmon job timeout, minutes
-    value: ${{ steps.read.outputs.testmon }}
-  coverage:
-    description: Coverage job timeout, minutes
-    value: ${{ steps.read.outputs.coverage }}
-  reports:
-    description: Test-reports job timeout, minutes
-    value: ${{ steps.read.outputs.reports }}
+  python:
+    description: physicsnemo-ci.toml python
+    value: ${{ steps.read.outputs.python }}
+  uv:
+    description: physicsnemo-ci.toml uv
+    value: ${{ steps.read.outputs.uv }}
+  container:
+    description: physicsnemo-ci.toml container
+    value: ${{ steps.read.outputs.container }}
+  container-options:
+    description: physicsnemo-ci.toml container-options
+    value: ${{ steps.read.outputs.container-options }}
+  extras:
+    description: physicsnemo-ci.toml extras
+    value: ${{ steps.read.outputs.extras }}
+  runner-build:
+    description: physicsnemo-ci.toml runner-build
+    value: ${{ steps.read.outputs.runner-build }}
+  runner-gpu:
+    description: physicsnemo-ci.toml runner-gpu
+    value: ${{ steps.read.outputs.runner-gpu }}
+  runner-multigpu:
+    description: physicsnemo-ci.toml runner-multigpu
+    value: ${{ steps.read.outputs.runner-multigpu }}
+  uv-cache-key-prefix:
+    description: physicsnemo-ci.toml uv-cache-key-prefix
+    value: ${{ steps.read.outputs.uv-cache-key-prefix }}
+  testmon-cache-key-prefix:
+    description: physicsnemo-ci.toml testmon-cache-key-prefix
+    value: ${{ steps.read.outputs.testmon-cache-key-prefix }}
+  coverage-cache-key-prefix:
+    description: physicsnemo-ci.toml coverage-cache-key-prefix
+    value: ${{ steps.read.outputs.coverage-cache-key-prefix }}
+  jit-cache-key-prefix:
+    description: physicsnemo-ci.toml jit-cache-key-prefix
+    value: ${{ steps.read.outputs.jit-cache-key-prefix }}
+  pytest-args:
+    description: physicsnemo-ci.toml pytest-args
+    value: ${{ steps.read.outputs.pytest-args }}
+  doctest-args:
+    description: physicsnemo-ci.toml doctest-args
+    value: ${{ steps.read.outputs.doctest-args }}
+  ci-data:
+    description: physicsnemo-ci.toml ci-data
+    value: ${{ steps.read.outputs.ci-data }}
+  coverage-omit-args:
+    description: physicsnemo-ci.toml coverage-omit-args
+    value: ${{ steps.read.outputs.coverage-omit-args }}
+  coverage-fail-under:
+    description: physicsnemo-ci.toml coverage-fail-under
+    value: ${{ steps.read.outputs.coverage-fail-under }}
+  multigpu:
+    description: physicsnemo-ci.toml multigpu
+    value: ${{ steps.read.outputs.multigpu }}
+  multigpu-label:
+    description: physicsnemo-ci.toml multigpu-label
+    value: ${{ steps.read.outputs.multigpu-label }}
+  multigpu-nproc:
+    description: physicsnemo-ci.toml multigpu-nproc
+    value: ${{ steps.read.outputs.multigpu-nproc }}
+  timeout-build:
+    description: physicsnemo-ci.toml timeout-build
+    value: ${{ steps.read.outputs.timeout-build }}
+  timeout-testmon:
+    description: physicsnemo-ci.toml timeout-testmon
+    value: ${{ steps.read.outputs.timeout-testmon }}
+  timeout-coverage:
+    description: physicsnemo-ci.toml timeout-coverage
+    value: ${{ steps.read.outputs.timeout-coverage }}
+  timeout-reports:
+    description: physicsnemo-ci.toml timeout-reports
+    value: ${{ steps.read.outputs.timeout-reports }}
+  timeout-multigpu-dynamic:
+    description: physicsnemo-ci.toml timeout-multigpu-dynamic
+    value: ${{ steps.read.outputs.timeout-multigpu-dynamic }}
+  timeout-multigpu-static:
+    description: physicsnemo-ci.toml timeout-multigpu-static
+    value: ${{ steps.read.outputs.timeout-multigpu-static }}
   test-seconds:
-    description: Per-test timeout for pytest --timeout, seconds
+    description: physicsnemo-ci.toml test-seconds
     value: ${{ steps.read.outputs.test-seconds }}
 
 runs:
