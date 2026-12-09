@@ -46,21 +46,26 @@ inputs:
   jit-cache-dir:
     description: JIT cache root
     required: true
+  ci-data:
+    description: Download the Hugging Face CI dataset ([tests] ci-data)
+    required: false
+    default: "true"
   hf-token:
-    description: Hugging Face token for private CI data
-    required: true
+    description: Hugging Face token for private CI data; needed when ci-data is true
+    required: false
+    default: ""
 
 runs:
   using: composite
   steps:
     - name: Bootstrap cuDNN CI container
-      uses: NVIDIA/physicsnemo-testing/.github/actions/bootstrap-cudnn-ci@v0.1.0
+      uses: NVIDIA/physicsnemo-testing/.github/actions/bootstrap-cudnn-ci@v0.1.2
       with:
         python-version: ${{ inputs.python-version }}
         uv-version: ${{ inputs.uv-version }}
 
     - name: Setup uv environment from cache
-      uses: NVIDIA/physicsnemo-testing/.github/actions/setup-uv-env@v0.1.0
+      uses: NVIDIA/physicsnemo-testing/.github/actions/setup-uv-env@v0.1.2
       with:
         uv-cache-key-prefix: ${{ inputs.uv-cache-key-prefix }}
         uv-cache-key-suffix: latest
@@ -73,7 +78,8 @@ runs:
         key: ${{ inputs.jit-cache-key }}
 
     - name: Download CI test data
-      uses: NVIDIA/physicsnemo-testing/.github/actions/download-ci-data@v0.1.0
+      if: inputs.ci-data == 'true'
+      uses: NVIDIA/physicsnemo-testing/.github/actions/download-ci-data@v0.1.2
       with:
         hf-token: ${{ inputs.hf-token }}
 

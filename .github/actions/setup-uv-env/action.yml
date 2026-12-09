@@ -228,7 +228,9 @@ runs:
     # guarantee.  Pin list and per-pin rationale live in
     # .github/ci-requirements.txt; the pinned transitive closure lives in
     # .github/ci-requirements.lock (see .github/regen-ci-deps-lock.sh).
+    # Skipped for a library that has no .github/ci-requirements.txt.
     - name: Install CI-only test dependencies
+      if: hashFiles('.github/ci-requirements.txt') != ''
       shell: bash
       env:
         UV_LINK_MODE: copy

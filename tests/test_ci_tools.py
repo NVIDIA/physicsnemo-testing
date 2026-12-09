@@ -16,6 +16,7 @@
 
 """Tests for the CI checks in physicsnemo_ci."""
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -143,6 +144,15 @@ def test_ci_config_defaults_overrides_and_errors(tmp_path):
     ).read_text()
     for key in out:
         assert f"steps.read.outputs.{key} }}}}" in action
+
+    # Each reusable workflow uses only outputs the script prints, and its
+    # config job passes on every one it uses.
+    for workflow in (Path(__file__).parents[1] / ".github/workflows").glob("*.yml"):
+        text = workflow.read_text()
+        for key in set(re.findall(r"needs\.config\.outputs\.([\w-]+)", text)):
+            assert key in out, f"{workflow.name}: unknown output {key}"
+            passed_on = f"{key}: ${{{{ steps.config.outputs.{key} }}}}"
+            assert passed_on in text, f"{workflow.name}: config job omits {key}"
 
     for bad in (
         "[timeouts]\ntestmon = 0\n",
