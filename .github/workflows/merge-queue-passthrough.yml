@@ -1,0 +1,96 @@
+# SPDX-FileCopyrightText: Copyright (c) 2023 - 2026 NVIDIA CORPORATION & AFFILIATES.
+# SPDX-FileCopyrightText: All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Reusable: let a merge queue merge pull requests whose required checks run
+# only on copy-pr-bot branches.
+#
+# pr.yml runs on pushes to the `pull-request/[0-9]+` branches that copy-pr-bot
+# creates, so its checks never run on the temporary merge queue branch and a
+# queued pull request would wait for them forever. A pull request can only
+# enter the queue after those checks have passed on it. This workflow posts a
+# passing commit status for each of them on the queue commit so that the queue
+# can merge.
+#
+# The queued result is not tested again here; testmon-refresh.yml and
+# nightly.yml test `main` after the merge. Checks that do run on `merge_group`
+# in the library must not be listed in `contexts`.
+#
+# Caller (in each library):
+#
+#   on:
+#     merge_group:
+#   permissions:
+#     contents: read
+#     statuses: write
+#   jobs:
+#     passthrough:
+#       uses: NVIDIA/physicsnemo-testing/.github/workflows/merge-queue-passthrough.yml@v0.1.3
+#
+# The default `contexts` match a pr.yml caller whose job is named `pr`. Keep
+# the list in step with the required status checks of the protected branch.
+name: Merge queue passthrough
+
+on:
+  workflow_call:
+    inputs:
+      contexts:
+        description: JSON list of the required status check names to pass
+        type: string
+        default: '["pr / Testmon", "pr / Coverage"]'
+        required: false
+
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  passthrough:
+    name: Post merge queue passthrough statuses
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Post passing statuses for the required checks
+        uses: actions/github-script@v7
+        env:
+          CONTEXTS: ${{ inputs.contexts }}
+        with:
+          script: |
+            if (context.eventName !== "merge_group") {
+              core.setFailed(
+                `This workflow is for merge_group events only, not ${context.eventName}.`
+              );
+              return;
+            }
+            const contexts = JSON.parse(process.env.CONTEXTS);
+            if (
+              !Array.isArray(contexts) ||
+              contexts.length === 0 ||
+              !contexts.every((c) => typeof c === "string" && c.length > 0)
+            ) {
+              core.setFailed("`contexts` must be a non-empty JSON list of strings.");
+              return;
+            }
+            for (const ctx of contexts) {
+              await github.rest.repos.createCommitStatus({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                sha: context.sha,
+                state: "success",
+                context: ctx,
+                description: "Passed on the pull request; auto-pass for merge queue",
+              });
+              core.info(`Posted success for "${ctx}" on ${context.sha}`);
+            }
