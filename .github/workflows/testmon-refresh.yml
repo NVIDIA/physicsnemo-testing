@@ -35,7 +35,7 @@
 #     actions: write
 #   jobs:
 #     refresh:
-#       uses: NVIDIA/physicsnemo-testing/.github/workflows/testmon-refresh.yml@v0.1.1
+#       uses: NVIDIA/physicsnemo-testing/.github/workflows/testmon-refresh.yml@v0.1.2
 #       secrets: inherit
 name: Testmon refresh
 
@@ -74,7 +74,7 @@ jobs:
         with:
           sparse-checkout: .github
       - id: config
-        uses: NVIDIA/physicsnemo-testing/.github/actions/read-ci-config@v0.1.1
+        uses: NVIDIA/physicsnemo-testing/.github/actions/read-ci-config@v0.1.2
 
   testmon:
     name: Testmon refresh
@@ -95,12 +95,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: NVIDIA/physicsnemo-testing/.github/actions/bootstrap-cudnn-ci@v0.1.1
+      - uses: NVIDIA/physicsnemo-testing/.github/actions/bootstrap-cudnn-ci@v0.1.2
         with:
           python-version: ${{ needs.config.outputs.python }}
           uv-version: ${{ needs.config.outputs.uv }}
 
-      - uses: NVIDIA/physicsnemo-testing/.github/actions/setup-uv-env@v0.1.1
+      - uses: NVIDIA/physicsnemo-testing/.github/actions/setup-uv-env@v0.1.2
         with:
           uv-cache-key-prefix: ${{ needs.config.outputs.uv-cache-key-prefix }}
           uv-cache-key-suffix: "latest"
@@ -122,7 +122,7 @@ jobs:
           key: ${{ needs.config.outputs.jit-cache-key-prefix }}-latest
 
       - if: needs.config.outputs.ci-data == 'true'
-        uses: NVIDIA/physicsnemo-testing/.github/actions/download-ci-data@v0.1.1
+        uses: NVIDIA/physicsnemo-testing/.github/actions/download-ci-data@v0.1.2
         with:
           hf-token: ${{ secrets.HF_CI_DATA_TOKEN }}
 
@@ -141,7 +141,7 @@ jobs:
       # if: always() so a failing test still records what ran.
       - name: Replace testmon database cache
         if: always()
-        uses: NVIDIA/physicsnemo-testing/.github/actions/replace-cache@v0.1.1
+        uses: NVIDIA/physicsnemo-testing/.github/actions/replace-cache@v0.1.2
         with:
           path: |
             .testmondata
