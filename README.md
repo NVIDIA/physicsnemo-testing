@@ -32,6 +32,7 @@ group, and permissions. Each workflow starts with the caller to copy.
 | `nightly.yml` | Every test; saves the caches and baselines `pr.yml` restores |
 | `multigpu.yml` | The `multigpu_static` and `multigpu_dynamic` test streams |
 | `testmon-refresh.yml` | Updates the testmon database after a merge to `main` |
+| `merge-queue-passthrough.yml` | Passes the `pr.yml` checks on merge queue commits |
 
 Pin the workflows to a release tag. The library provides `uv.lock` and the
 coverage settings in `test/coverage.pytest.rc`, `test/coverage.docstring.rc`,
