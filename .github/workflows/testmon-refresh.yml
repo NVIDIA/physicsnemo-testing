@@ -93,7 +93,17 @@ jobs:
       PYVISTA_OFF_SCREEN: "true"
       JIT_CACHE_DIR: /root/.cache/jit
     steps:
+      # CUDA images ship without git, and actions/checkout cannot fetch
+      # submodules without it (it falls back to a tarball download).
+      - name: Install git
+        run: |
+          command -v git >/dev/null && exit 0
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates
       - uses: actions/checkout@v5
+        with:
+          # PhysicsNeMo libraries are git submodules of NVIDIA/physicsnemo.
+          submodules: recursive
 
       - uses: NVIDIA/physicsnemo-testing/.github/actions/bootstrap-cudnn-ci@v0.1.2
         with:

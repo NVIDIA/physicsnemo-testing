@@ -149,7 +149,17 @@ jobs:
       options: ${{ needs.config.outputs.container-options }}
 
     steps:
+      # CUDA images ship without git, and actions/checkout cannot fetch
+      # submodules without it (it falls back to a tarball download).
+      - name: Install git
+        run: |
+          command -v git >/dev/null && exit 0
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates
       - uses: actions/checkout@v5
+        with:
+          # PhysicsNeMo libraries are git submodules of NVIDIA/physicsnemo.
+          submodules: recursive
 
       - name: Bootstrap cuDNN CI container
         uses: NVIDIA/physicsnemo-testing/.github/actions/bootstrap-cudnn-ci@v0.1.2
@@ -227,7 +237,17 @@ jobs:
       options: ${{ needs.config.outputs.container-options }}
 
     steps:
+      # CUDA images ship without git, and actions/checkout cannot fetch
+      # submodules without it (it falls back to a tarball download).
+      - name: Install git
+        run: |
+          command -v git >/dev/null && exit 0
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates
       - uses: actions/checkout@v5
+        with:
+          # PhysicsNeMo libraries are git submodules of NVIDIA/physicsnemo.
+          submodules: recursive
 
       - name: Bootstrap cuDNN CI container
         uses: NVIDIA/physicsnemo-testing/.github/actions/bootstrap-cudnn-ci@v0.1.2
